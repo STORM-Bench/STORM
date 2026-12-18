@@ -1,0 +1,79 @@
+{
+  "sha256": {
+    "full": "712b9b33dca207c72a950dc0b775eb583798f3ead26eca3b00e039e8c9837cc0",
+    "lite": "a61c5108ea3fd55fa823b1615f794fe239bb139fb954a32dd8da781ae5d774f0",
+    "test": "f6994502e7a4f8ca98b57fd565151d9312f6e8717c3bce88702394e6b7c0c167"
+  },
+  "counts": {
+    "APTOS": {
+      "full": 0,
+      "lite": 0,
+      "test": 366
+    },
+    "AVA": {
+      "full": 229958,
+      "lite": 25551,
+      "test": 25550
+    },
+    "Adience": {
+      "full": 15589,
+      "lite": 15589,
+      "test": 1732
+    },
+    "Aesthetic": {
+      "full": 0,
+      "lite": 0,
+      "test": 1370
+    },
+    "CACD": {
+      "full": 147102,
+      "lite": 16345,
+      "test": 16344
+    },
+    "ChallengeDB": {
+      "full": 936,
+      "lite": 936,
+      "test": 233
+    },
+    "DeepDRiD": {
+      "full": 1200,
+      "lite": 1200,
+      "test": 400
+    },
+    "Eyepacs": {
+      "full": 31599,
+      "lite": 31599,
+      "test": 3527
+    },
+    "HistoricalColor": {
+      "full": 0,
+      "lite": 0,
+      "test": 132
+    },
+    "KonIQ": {
+      "full": 0,
+      "lite": 0,
+      "test": 2014
+    },
+    "Morph": {
+      "full": 40012,
+      "lite": 10003,
+      "test": 10003
+    },
+    "SPAQ": {
+      "full": 8900,
+      "lite": 8900,
+      "test": 2225
+    },
+    "TAD66K": {
+      "full": 52224,
+      "lite": 13056,
+      "test": 14076
+    },
+    "UTK": {
+      "full": 0,
+      "lite": 0,
+      "test": 2410
+    }
+  }
+}

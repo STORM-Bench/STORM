@@ -1,0 +1,58 @@
+{
+  "schema": "six-cell-audit-v1",
+  "records": 482292,
+  "datasets": 14,
+  "shards": 168,
+  "combinations": 84,
+  "totals": {
+    "n": 482292,
+    "fine_valid": 481621,
+    "fine_correct": 208545,
+    "explicit_outside_fine": 224,
+    "other_invalid_fine": 447,
+    "coarse_valid": 241146,
+    "coarse_correct": 171489,
+    "joint_valid": 240809,
+    "coarse_fine_consistent": 240800
+  },
+  "utk_diagnostic": [
+    [
+      "coarse_mixed",
+      2410,
+      70,
+      70,
+      0
+    ],
+    [
+      "coarse_numeric",
+      2410,
+      37,
+      37,
+      0
+    ],
+    [
+      "direct_mixed",
+      2410,
+      97,
+      31,
+      66
+    ],
+    [
+      "direct_numeric",
+      2410,
+      81,
+      81,
+      0
+    ]
+  ],
+  "vocabulary_sha256": "7486664ca38af77256f94c1d6c83d211613b09efd27b249ca87be9896b245d67",
+  "counts_sha256": "a54f0078ab7b7ef63b8addef0c9d33d4f3dd88d53d10c8095d0cec4ecbf48352",
+  "age_words_sha256": "92c9c28d4ff9d929fac4ead870df30cce297a5da26ed55e97da8b874f2a79a25",
+  "source_sha256": {
+    "protocol.py": "57398ab3a624eeb242493ed5ab1fa6d5a67613684c862206b1ae041b20206cb4",
+    "audit_cells.py": "6bcd110819b7c0b6485ed6b9e17f4b6f58c19f641f36ce08ab0c1c98d2c43671",
+    "six_cells.csv": "928a1548e24541e1896e6d40a60187420588c78299602f826f695524a41c9b54",
+    "six_cell_sources.csv": "d8fc657e0609ac11257ceaa11a7bd3361162e08b01a3e77fb89636f902d8c71b"
+  },
+  "python": "3.10.15"
+}

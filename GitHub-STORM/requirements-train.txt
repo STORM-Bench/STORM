@@ -1,0 +1,8 @@
+# Install a matching CUDA build of torch before the remaining packages.
+# The archived setup reported torch 2.4.1+cu121.
+torch==2.4.1
+transformers==5.3.0
+Pillow
+safetensors
+accelerate
+torchvision==0.19.1

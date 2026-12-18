@@ -1,0 +1,7 @@
+# Separate environment for frozen menu experiments. Archived CUDA build cu121.
+torch==2.4.1
+torchvision==0.19.1
+transformers==4.49.0
+Pillow
+accelerate
+safetensors

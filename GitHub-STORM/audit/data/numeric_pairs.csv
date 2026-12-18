@@ -1,0 +1,7 @@
+event,structure,numeric_only,both,mixed_only
+utk_formal_outside,direct,59,22,9
+utk_formal_outside,coarse,2,35,35
+utk_leading_outside,direct,3,78,19
+utk_leading_outside,coarse,2,35,35
+all14_fine_invalid,direct,3,78,63
+all14_fine_invalid,coarse,1,36,141

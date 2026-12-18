@@ -1,0 +1,15 @@
+dataset,domain,split,train_n,test_n
+Adience,FAE,source,15589,1732
+Morph,FAE,source,10003,10003
+CACD,FAE,source,16345,16344
+UTK,FAE,transfer,0,2410
+AVA,IAA,source,25551,25550
+TAD66K,IAA,source,13056,14076
+Aesthetic,IAA,transfer,0,1370
+SPAQ,IQA,source,8900,2225
+ChallengeDB,IQA,source,936,233
+KonIQ,IQA,transfer,0,2014
+Eyepacs,DR,source,31599,3527
+DeepDRiD,DR,source,1200,400
+APTOS,DR,transfer,0,366
+HistoricalColor,HDE,held_domain,0,132
