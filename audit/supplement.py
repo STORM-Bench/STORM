@@ -1,4 +1,4 @@
-"""STORM V27: split, sensitivity, 7B and historical checks. No training or inference."""
+"""STORM historical: split, sensitivity, 7B and historical checks. No training or inference."""
 import csv
 from collections import Counter, defaultdict
 from fractions import Fraction

@@ -2,104 +2,68 @@
 
 **Benchmarking Multimodal Large Language Models for Visual Ordinal Regression**
 
-STORM asks how a model can handle several rating scales while keeping the meaning of each scale intact. This repository supports three levels of verification.
+Use Python 3.10+ with assertions enabled. Run the CPU checks from this directory.
 
-| Goal | Start here | Requirements |
-|---|---|---|
-| Check reported values and answer formats | `audit/check.py`, `test_release.py` | Python 3.10+, NumPy for interval replay |
-| Verify membership and build private records | `prepare.py` | Companion split CSVs. A local index is needed for image joins. |
-| Train or evaluate the controlled models | `train.py`, `evaluate.py`, `score.py`, `run_age.py` | Locally obtained images, labels and model files. GPU details below. |
-
-## 1. Run the offline checks
-
-Run from this directory. No dataset or model download is needed for these checks.
-
-~~~sh
+```sh
 python3 -B test_release.py
-python3 -IB audit/check.py
-python3 -m pip install -r requirements-audit.txt
-python3 -IB audit/check.py --intervals
-~~~
+python3 -m pip install numpy Pillow
+python3 -B test_workflows.py
+```
 
-The [table audit](audit/README.md) covers 1,340 printed positions across 23 tables with interval replay enabled. It distinguishes values recomputed from aggregates, intervals replayed from saved draws and historical transcriptions. The V30 update retains the core checks and adds 48 checks for the five-point comparisons in Tables 7 and 8. The [readout audit](audit/README.md#tables-7-and-8-in-v30) includes optional paired resampling for users with the aligned private scores. The audit exposes rounding and denominator discrepancies in the historical results. It cannot certify the historical checkpoints. The [scoring rules](audit/scoring_rules/README.md) include diagnostic categories for invalid outputs.
+The second suite generates its own inputs. The [historical audit](audit/README.md) has its own table numbering, earlier baseline comparisons and a five-point grid diagnostic. Its results do not verify the current Full or two-view comparisons.
 
-## 2. Verify the fixed splits
+## Private inputs
 
-Place the companion dataset repository beside this checkout. Set DATA to the directory containing `data/full.csv`, `data/lite.csv` and `data/test.csv`. Preserve the CSVs as downloaded.
+The public ORD examples illustrate the format. Supply your own authorized images, labels and split membership. Keep records, scores and weights outside the checkout. Keys can be recomputed from known filenames.
 
-~~~sh
-DATA=../HuggingFace-STORM
-python3 -B prepare.py "$DATA"
-~~~
+* Membership CSV header `split,dataset,original_basename`. Use rows such as `full,AVA,example.png` in original order within each split. Repeat each Lite item in Full. Split names are lowercase.
+* Index CSV header `dataset,image_path,fine_label`. Use one row per image, e.g. `AVA,images/example.png,2`. Paths are absolute or relative to the CSV. Add `original_basename` for renamed files. See [dataset names](splits.json) and [labels](protocol.py). Use years for CACD, Morph and UTK. An empty label can use `mos` for sources in [edges.json](edges.json) or space-separated `votes` for Aesthetic (minimum minus one). Interior cut points belong to the lower grade.
 
-Expected totals are 527,520 for Full, 123,179 for Lite and 80,382 for Test. Lite is a subset of Full. Both sets of training keys are disjoint from the test keys within each collection. The six controlled experiments use Lite only. `splits.json` pins the CSV byte digests and collection counts.
+```sh
+P=../private
+python3 local_splits.py "$P/membership.csv" "$P/keys"
+python3 prepare.py "$P/keys" --local --index "$P/index.csv" --out "$P/lite"
+python3 prepare.py "$P/keys" --local --index "$P/index.csv" --out "$P/full" --split full
+```
 
-### Build a private local index
+Local manifests use `data/{full,lite,test}.csv` with `position,dataset,item_key`, one-based positions and LF endings. Local mode checks the generated metadata. Omit `--local` for strict checks against the original digests in this repository. Key matches do not verify content or labels.
 
-Create `private/index.csv` with one row for each local item. This example uses fictitious filenames and targets.
+## Joint models and domain experts
 
-~~~csv
-dataset,image_path,fine_label
-UTK,faces/example.jpg,31
-SPAQ,photos/sample.jpg,3
-~~~
+Use [training dependencies](requirements-train.txt), a local Qwen2.5-VL-3B-Instruct directory in `BASE` and one host. Training requires benchmark sizes. Both Joint runs start from the base and use one pass with global batch 256. Use fresh output paths.
 
-- Use the collection keys in `splits.json`, including `Morph`, `Eyepacs` and `HistoricalColor`. Paths may be absolute or relative to the private CSV. If you renamed a file, add an `original_basename` column with the original name and extension. `prepare.item_key` normalizes to Unicode NFC, applies case folding and hashes a version string, dataset name and basename separated by zero bytes.
-- Use integer fine IDs from `metadata/levels.json` in the dataset repository. Keep ages in years except for Adience. For SPAQ, ChallengeDB, KonIQ, AVA and TAD66K you may instead leave the fine label blank and supply a `mos` column with the original mean opinion score. Inner cut points in `edges.json` belong to the lower grade. For Aesthetic, a space-separated `votes` field with 1–5 votes gives the recorded minimum vote minus one. A supplied fine label takes precedence.
-- The published quality boundaries use full-collection extrema. TAD66K has different training and test boundaries. Keep the benchmark references fixed when reproducing the main comparison. Source versions and numerical precision can affect a derived label. A successful key match does not independently verify an individual target.
-- Extra rows from the same source are ignored. Missing files, unknown datasets, repeated matched keys and out-of-range labels stop the join. Verify that local files and labels correspond to the expected source versions. No images, item-level targets, raw answers or checkpoints are included.
+```sh
+torchrun --standalone --nproc_per_node=2 train.py --model "$BASE" --data "$P/lite" --out "$P/lite-run"
+torchrun --standalone --nproc_per_node=6 train.py --model "$BASE" --data "$P/full" --out "$P/full-run"
+for run in lite full; do
+  python3 evaluate.py --model "$P/$run-run/final" --data "$P/$run" --out "$P/$run.jsonl"
+done
+python3 score.py "$P/lite" "$P/lite.jsonl" --against "$P/full.jsonl" --intervals --exclude-training "$P/full"
+```
 
-~~~sh
-python3 -B prepare.py "$DATA" --index private/index.csv --cell coarse_mixed --out private/joint
-python3 -B prepare.py "$DATA" --index private/index.csv --domain IQA --out private/IQA
-python3 -B prepare.py "$DATA" --index private/index.csv --utk-only --out private/utk
-~~~
+* Table 2 uses matched Joint runs for averages. The marked HCI cells are historical references. The scorer uses actual HistoricalColor predictions, including in the 11-collection classification mean. Exact ages enter 14-collection micro and macro accuracy.
+* Table 3 uses Lite with each combination of direct/coarse and numeric/text/mixed, e.g. `--cell coarse_mixed`. Table 4 uses four separate Lite runs with `--domain FAE`, `IAA`, `IQA` or `DR`. Compare the Joint output to those files via `--domain-comparison --against FILE1 FILE2 FILE3 FILE4`. This excludes HCI and computes experts minus Joint on 80,250 images. Negate and reverse interval endpoints for Joint minus experts.
+* Accuracy counts invalid answers as misses. Paired MAE uses common valid images in each dataset's units. Differences are second minus first. Optional intervals use 2,000 paired image draws per dataset. Optional exclusion adds a separate comparison after removing the union of byte and size-plus-RGB matches on both sides. Supply Lite for the Lite-only comparisons.
 
-The first command builds a 123,179-item training file and the fixed test file. The second selects only the quality domain. The last requires just the 2,410 UTK test records. Use `--test-only` to skip training rows for other evaluations. Use a fresh directory for every build. Generated manifests contain private paths and targets. Never commit them.
+## Separate MOS scoring model
 
-## 3. Controlled training and inference
+Tables 7 and 8 use one scoring model initialized from an independent direct numeric Lite run. Repeat the Lite workflow with `--cell direct_numeric` and fresh directories. Set `DIRECT` to its final model.
 
-Use an isolated CUDA environment. The [training dependencies](requirements-train.txt) reflect archived environment records. Install a PyTorch build for your accelerator first. The original training used two GPUs per model, a single node, FSDP, BF16 compute, FP32 optimizer state, a global batch of 256 (2 × 4 × 32), AdamW at 5e-6, weight decay 0.01 and one cosine schedule without warmup. Each run starts from a fresh copy of Qwen2.5-VL-3B-Instruct. Use the same local model snapshot for every condition. The seed is 42. Only assistant answer tokens including the end token contribute to training loss.
+```sh
+python3 continuation.py "$P/keys" "$P/draws.csv" "$P/scoring" --local
+torchrun --standalone --nproc_per_node=6 train.py --model "$DIRECT" --data "$P/scoring" --out "$P/scoring-run"
+python3 views.py "$P/lite" "$P/storm.csv" --storm "$P/scoring-run/final"
+# In the independent Q-Align environment with your own trusted adapter on PYTHONPATH
+python3 views.py "$P/lite" "$P/qalign.csv" --qalign my_adapter:score
+python3 ratings.py "$P/reference.csv" "$P/storm.csv" "$P/qalign.csv"
+```
 
-~~~sh
-BASE=private/Qwen2.5-VL-3B-Instruct
-torchrun --standalone --nproc_per_node=2 train.py --model "$BASE" --data private/joint --out private/joint-run
-python3 -B evaluate.py --model private/joint-run/final --data private/joint --out private/joint.jsonl
-python3 -B score.py private/joint private/joint.jsonl
-~~~
+* Supply a preselected ordered `draws.csv` with index columns plus `mos,votes`. Each of 512 blocks contains 192 distinct non-Lite Full AVA entries, 24 SPAQ, 8 ChallengeDB, 8 TAD66K and 24 other Lite draws. Supply ten AVA vote counts from low to high, separated by spaces. Supply training MOS for the other three rating sources. The caller handles selection, eligibility and content screening. [Continuation](continuation.py) validates membership, quotas and source ranges. The hard label and projected distribution each contribute half at the first digit. EOS stays hard.
+* STORM uses the conditional expectation over digits 0–4. In the official [Q-Align](https://github.com/Q-Future/Q-Align) environment, provide a callable `score(dataset, rgb_image)` returning the native scalar in [0,1] from the appropriate aesthetic or quality model. Alternatively supply `dataset,item_key,qalign,qalign_mirror` directly. Mirror after RGB decoding and before preprocessing. The two-view result averages scalar outputs equally.
+* Reference CSV header `dataset,item_key,mos,main,rgb_match`. Include all six test collections. Mark primary rows with 1 for the AVA official test intersection, all TAD66K and Aesthetic, and IQA rows absent from the published IQA training list. Mark size-plus-RGB matches to Lite or added AVA training images with 1. Other flags are 0. Supply verified flags locally. Use `--local` on ratings for other sizes. The code joins exact keys and recomputes tied ranks per paired draw. Differences are STORM minus Q-Align. Unlisted images may still have been seen.
 
-Training reads only the training records and their metadata. The test run uses the exported final model. Evaluation runs two interleaved shards sequentially on one GPU. It uses batches of eight, a per-image fallback on CUDA memory exhaustion, an image budget of 602,112 pixels and one greedy generation with up to 64 new tokens. Leave Python assertions enabled. Portable entry points replace the original host queue, device selection, paths and restart machinery. Use fresh output locations.
+## Frozen age controls
 
-### Which comparison to run
+Prepare with `--utk-only`. In the [age environment](requirements-age.txt), use `python3 run_age.py --data "$P/utk" --weights "$BASE" --out "$P/age.jsonl"`. Add `--matched` with a fresh path for matched prompts. Summarize via `python3 run_age.py --summarize "$P/age.jsonl"`.
 
-| Question | Settings | Evaluation |
-|---|---|---|
-| Does reporting a group change the fine prediction? | Run `direct_numeric`, `coarse_numeric`, `direct_text`, `coarse_text`, `direct_mixed` and `coarse_mixed` separately. Change `--cell` and output paths at preparation time. | All 14 collections, 80,382 images. Each run has 482 updates. |
-| Does sharing one set of weights help? | Compare joint `coarse_mixed` against four separate preparations with `--domain FAE`, `IAA`, `IQA` and `DR`. Train and evaluate each once. | 13 collections, 80,250 images. HistoricalColor has no expert. Each expert restarts its own optimizer schedule. |
-
-The four training sets contain 41,937, 38,607, 9,836 and 32,799 records, respectively. Together they use the same examples as joint training. Update counts are 164, 151, 39 and 129. A dataset determines the expert before scoring. To compute differences, supply the second run or the four disjoint expert files after `--against`.
-
-~~~sh
-python3 -B score.py private/direct_numeric private/direct_numeric.jsonl --against private/coarse_numeric.jsonl
-python3 -B score.py private/joint private/joint.jsonl --domain-comparison --against private/FAE.jsonl private/IAA.jsonl private/IQA.jsonl private/DR.jsonl
-~~~
-
-The command reports **second minus first** in percentage points for accuracy. Reverse the latter sign to read a joint advantage. Invalid fine answers count as errors. Single-system MAE uses valid predictions and paired MAE uses jointly valid records. MAE stays in each collection's own units. Micro accuracy weights images equally. Macro accuracy weights collections equally. The scorer requires the exact set of keys for the requested scope. Group consistency is scored separately. Both structures see the coarse menu. A requested group is returned together with the fine answer in one generation.
-
-## 4. Frozen UTK controls
-
-Use a separate environment with [age dependencies](requirements-age.txt). Use the original base weights. Expose one GPU per process. This experiment uses 12,544 pixels and a limit of 12 new tokens per call. Standard menus use one-based IDs at 8, 16, 32, 64 and 116 levels. The recursive method builds each next menu from the selected branch. The matched condition holds both menus and input token counts fixed while changing the requested output.
-
-~~~sh
-python3 -B run_age.py --data private/utk --weights "$BASE" --out private/options.jsonl
-python3 -B run_age.py --data private/utk --weights "$BASE" --matched --out private/matched.jsonl
-python3 -B run_age.py --summarize private/matched.jsonl
-~~~
-
-The default uses one shard. For multiple processes pass the same `--shards N` and a different `--rank 0` through `N-1`, GPU and output path per process. Summarize all files for a condition together and verify n = 2,410. The reported standard evaluation used 12 shards. The matched experiment used three with randomized blocks of 24 orders. Timing begins before image read and ends after synchronization. Latencies depend on hardware and scheduling. The standard and matched prompts differ. Their effects cannot be attributed to answer length alone.
-
-## Scope, access and privacy
-
-This redistribution focuses on the controlled 3B experiments and the numerical audit. It does not reproduce all historical model runs. The 7B checks, frozen scalar-age baseline, wording experiment and specialist comparisons are covered at the aggregate level. Obtain all weights and source data separately under their respective terms. The aggregate files include small class counts. Split keys are deterministic and can be linked by holders of candidate filenames. Keep local indexes, model outputs and checkpoints outside version control. Do not use these research results for medical decisions or identifying individuals.
-
-The portable code was tested on CPU with synthetic records, protocol round trips, split integrity checks and the archived numerical summaries. The exported GPU entry points have not undergone a fresh end-to-end training run. See the audit documentation for the limits of each result.
+CPU tests cover synthetic records and schedule arithmetic. GPU runs require local weights and data. Host-specific restarts, specialist training pipelines and legacy Q-Align runtime patches are outside this release.

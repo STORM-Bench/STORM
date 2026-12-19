@@ -403,7 +403,7 @@ def display(x):
 
 
 def markdown(results):
-    print("# STORM · V27 aggregate replay\n")
+    print("# STORM · historical aggregate replay\n")
     print("Accuracy and recall use percent. Differences use percentage points unless the column "
           "names an error unit. The input counts describe the fixed splits. "
           "All estimates below are arithmetic checks of saved results.\n")

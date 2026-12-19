@@ -1,6 +1,8 @@
-# STORM V30 · Offline checks for the revised results
+# Historical aggregate checks
 
-The 1,292 core positions retain the V27 reference files and their original line numbers. V30 adds the lower panels of Tables 7 and 8. The standard check covers 1,246 positions. Enabling interval replay brings the total to 1,340.
+> **Historical scope.** Table numbers in this folder refer to an earlier analysis. Its five-point grid and earlier model rows do not verify the current two-view scores or the new matched Joint Full run. Use the root workflows for fresh comparisons. The parser is shared.
+
+The 1,292 core positions retain the historical reference files and their original line numbers. The historical grid extension adds the lower panels of Tables 7 and 8. The standard check covers 1,246 positions. Enabling interval replay brings the total to 1,340.
 
 This package checks selected quantitative entries across all 23 numbered tables. It separates original score transcriptions, count and metric checks, and interval checks. It includes the scoring rules used for the six 3B training conditions. The inputs are grouped counts, aggregate errors, sums of products and bootstrap summaries. The scripts run locally without a GPU, credentials or an internet connection.
 
@@ -35,7 +37,7 @@ See [the scoring guide](scoring_rules/README.md) for the full menus, field parsi
 
 ## What is checked
 
-| V27 table | Calculation and scope |
+| historical table | Calculation and scope |
 |---|---|
 | 3, C3 | Six models on one fixed set of 80,382 test images. Micro accuracy weights images equally. Macro accuracy weights datasets equally. Recall averages supported classes first and datasets second. The interaction subtracts two group-first minus direct differences using unrounded estimates. |
 | C4 | Validity partitions within each format and transitions between numeric and combined answers. A prefix check on UTK is a separate diagnostic. It leaves official scoring unchanged. |
@@ -58,16 +60,16 @@ For accuracy, invalid answers count as errors. MAE uses the documented valid den
 * `errors.csv` reserves −1 for invalid answers. `domain_error.csv` gives common-valid error totals. `age.csv` and `matched.csv` contain totals for distinct UTK experiments. Some integer sums were recovered from full-precision means and their denominators. Replaying these data does not measure hardware speed.
 * `products.csv` stores the sums of squares and cross-products of centered scores and doubled centered midranks. For each correlation the script divides the cross-product sum by the geometric mean of the squared sums. `grades.csv` includes grade frequencies, tied opinion-score counts and the recorded reversal count. Individual ranks, reversals and image matches cannot be reconstructed from these summaries.
 * `menu_counts.csv` counts observed tuples of dataset, reference and three menu predictions. The code cross-checks the resulting margins against `iqa_confusion.csv` and `iqa_switches.csv`. The order of grade IDs is 0 to 4. A uses bad, poor, fair, good, excellent. B substitutes terrible and outstanding for the endpoints. C uses very poor, below average, average, above average, very good.
-* `reference.csv` contains rounded values extracted separately from the frozen V27 clean source. The first column gives the source line. The record index for a point estimate starts at zero in its output panel. For intervals, field 0 is the lower endpoint and 1 is the upper endpoint. The code checks this file only after computing the estimates. File integrity is checked against `SHA256SUMS`.
+* `reference.csv` contains rounded values extracted separately from the earlier results. The first column gives the source line. The record index for a point estimate starts at zero in its output panel. For intervals, field 0 is the lower endpoint and 1 is the upper endpoint. The code checks this file only after computing the estimates. File integrity is checked against `SHA256SUMS`.
 
 ## Nine additional tables
 
-Run *supplement.py* to display all conditional rounding exceptions. Its checks also run as part of *check.py*. The supplementary reference contains the numbers as printed in V27 with file-relative line numbers. For Table 2 the file is storm-v27-historical.tex. All other line numbers use storm-v27-clean.tex. The underlying manuscript files are held separately by the authors.
+Run *supplement.py* to display the conditional rounding checks. The historical reference retains source-relative line numbers.
 
 | Tables | Entries | Calculation and evidence |
 |---|---:|---|
-| 1, C1, C2 | 102 | Source inventory, training and test sizes, and totals. An unused training split is represented by zero. Inventory values in counts.csv come from the submission. Full, Lite and Test come from the archived manifest audit. |
-| 2, B2 | 374 | Check the V27 numbers against original.csv, transcribed from the submitted source. B2 includes 50 dataset values. The shared 3B Lite values also have to agree with Table 2. |
+| 1, C1, C2 | 102 | Source inventory, training and test sizes, and totals. An unused training split is represented by zero. Inventory values in counts.csv come from the published inventory. Full, Lite and Test come from the archived manifest audit. |
+| 2, B2 | 374 | Check the historical numbers against original.csv, transcribed from the historical source. B2 includes 50 dataset values. The shared 3B Lite values also have to agree with Table 2. |
 | A1 | 42 | Fixed predictions on 14,076 images. Recompute each accuracy difference from gained and lost hits, and each MAE from summed absolute errors. |
 | A2 | 24 | Vote rules for the same joint and domain predictions. Use the four paired correctness counts per rule. The integer-only subset excludes 45 half-level medians. |
 | B3 | 9 | Frozen 7B on 2,410 faces with 116 numeric options. The two-field result uses a diagnostic whitespace parser. Official comma validity remains zero. |
@@ -93,13 +95,13 @@ The optional `--redraw` mode regenerates bootstrap samples from grouped counts f
 
 ## Scope and provenance
 
-The core reference is the V27 clean TeX with SHA-256 `1fe0adea09d9ae1742d523c06f31f8c4fcdc68eb4b54b443e07c1d9eb1e74d7e`. The separate Table 2 source has SHA-256 `84c58e381f1a664781579f4e991f7cd6340bd90d93a64880a2cc6d267f1c5b79`. Historical checks establish agreement with the submitted numbers. The package cannot reproduce the original inference runs, establish checkpoint identity or recover the historical denominators. The two unreported fields for direct age in Table 5 remain blank.
+The historical comparison checks transcription only. It cannot identify the original weights, runs or denominators.
 
 This audit subdirectory contains no photographs, file identifiers for individual images, raw model answers, split manifests, weights or training runs. It includes small aggregate class counts and synthetic scoring examples. The repository root provides entry points for the controlled 3B runs. Historical model reconstruction and full specialist pipelines are outside this audit. Access to source images remains subject to the respective dataset terms.
 
-## Tables 7 and 8 in V30
+## Historical grid comparison
 
-The two lower panels add **48 printed entries** across six comparison sets. Each row contains two Q-Align correlations on the five-point grid, two differences from Joint 3B and four confidence limits. The upper panels retain the original continuous scores. The clean TeX used to extract the lower panels has SHA-256 `1dff20e8f872ab8d1bff2a2dfd101ef4ba2f5e0f06b25a66e25e5e40a71fc3ef`.
+The two lower panels add **48 printed entries** across six comparison sets. Each row contains two Q-Align correlations on the five-point grid, two differences from Joint 3B and four confidence limits. The upper panels retain the original continuous scores.
 
 Run `python3 -IB grid.py` inside this directory to check these entries alone. The standard check also invokes this module.
 

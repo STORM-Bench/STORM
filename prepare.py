@@ -34,9 +34,10 @@ def item_key(dataset, basename):
     return hashlib.sha256(("storm-split-v1\0" + dataset + "\0" + name).encode("utf-8")).hexdigest()
 
 
-def manifest(root, split):
+def manifest(root, split, local=False):
     path = root / 'data' / (split + '.csv')
-    if sha(path) != META['sha256'][split]:
+    meta = json.loads((root/'local.json').read_text(encoding='utf-8')) if local else META
+    if sha(path) != meta['sha256'][split]:
         raise ValueError(f'{split}: unexpected bytes. Use original CSV files with LF endings.')
     with path.open(encoding='utf-8', newline='') as f:
         rows = csv.reader(f)
@@ -48,20 +49,22 @@ def manifest(root, split):
             yield ds, key
 
 
-def check(root):
+def check(root, local=False):
     seen = {}
     for split in ['full', 'lite', 'test']:
         seen[split] = set()
         counts = Counter()
-        for ds, key in manifest(root, split):
+        for ds, key in manifest(root, split, local):
             counts[ds] += 1
             seen[split].add((ds, key))
-        if len(seen[split]) != counts.total() or any(counts[d] != v[split] for d, v in META['counts'].items()):
+        expected = (json.loads((root/'local.json').read_text())['counts'][split] if local
+                    else {d:v[split] for d,v in META['counts'].items()})
+        if not counts or len(seen[split]) != counts.total() or counts != Counter(expected):
             raise ValueError(f'{split}: duplicates or count mismatch')
         print(split, counts.total(), 'unique keys')
-    if not seen['lite'] < seen['full'] or seen['full'] & seen['test']:
+    if not seen['lite'] <= seen['full'] or seen['full'] & seen['test']:
         raise ValueError('Unexpected split overlap')
-    print('PASS Lite is a strict subset of Full. No training/test key overlap.')
+    print('Local user-defined split' if local else 'Pinned split', 'PASS. Lite within Full. No training/test key overlap.')
 
 
 def target(record, split):
@@ -87,8 +90,10 @@ def target(record, split):
     return y
 
 
-def build(index, out, cell, selected, listings, check_files=True):
+def build(index, out, cell, selected, listings, check_files=True, scope="local"):
     """Only write local files after finding all required keys and targets."""
+    if len(set(listings) & {'lite','full'}) > 1:
+        raise ValueError('Use separate preparation directories')
     needed = {}
     for split, rows in listings.items():
         for ds, key in rows:
@@ -113,13 +118,13 @@ def build(index, out, cell, selected, listings, check_files=True):
                 raise ValueError(f'Duplicate local key for {ds}')
             path = index.parent / path
             if check_files and not path.is_file():
-                raise FileNotFoundError(f'Image not found for {ds}, key prefix {key[:12]}')
+                raise FileNotFoundError(f'Image not found for {ds}')
             local[key] = (str(path.absolute()), target(rec, needed[key][1]))
     missing = Counter(ds for k, (ds, s) in needed.items() if k not in local)
     if missing or not needed:
         raise ValueError(f'Incomplete coverage by dataset: {dict(missing)}')
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
-    audit = dict(cell=cell, datasets=sorted(selected), files={})
+    audit = dict(scope=scope, cell=cell, datasets=sorted(selected), files={})
     for split, rows in listings.items():
         dest = out / ('test.jsonl' if split == 'test' else 'train.jsonl')
         n = 0
@@ -149,10 +154,14 @@ def main():
     ap.add_argument('--out', type=Path)
     ap.add_argument('--cell', choices=CELLS, default='coarse_mixed')
     ap.add_argument('--domain', choices=list(DOMAINS))
+    ap.add_argument('--split', choices=['lite', 'full'], default='lite')
     ap.add_argument('--test-only', action='store_true')
     ap.add_argument('--utk-only', action='store_true')
+    ap.add_argument('--local', action='store_true', help='Use user-defined manifests pinned by local.json')
     a = ap.parse_args()
-    check(a.release)
+    if a.split == 'full' and (a.cell != 'coarse_mixed' or a.domain or a.utk_only or a.test_only):
+        ap.error('Full requires joint coarse_mixed and a training split')
+    check(a.release, a.local)
     if a.index is None and a.out is None:
         return
     if a.index is None or a.out is None:
@@ -160,9 +169,9 @@ def main():
     if a.domain and (a.cell != 'coarse_mixed' or a.utk_only):
         ap.error('Use coarse_mixed for a domain comparison. Do not combine domain and UTK filters.')
     selected = {'UTK'} if a.utk_only else set(DOMAINS[a.domain] if a.domain else META['counts'])
-    splits = ['test'] if a.test_only or a.utk_only else ['lite', 'test']
-    data = {s: list(manifest(a.release, s)) for s in splits}
-    print(json.dumps(build(a.index, a.out, a.cell, selected, data), indent=2))
+    splits = ['test'] if a.test_only or a.utk_only else [a.split, 'test']
+    data = {s: list(manifest(a.release, s, a.local)) for s in splits}
+    print(json.dumps(build(a.index, a.out, a.cell, selected, data, scope="local" if a.local else "pinned"), indent=2))
 
 
 if __name__ == '__main__':
